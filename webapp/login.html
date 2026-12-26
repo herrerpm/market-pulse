@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MarketPulse — Acceso</title>
+<script>(function(){var t=localStorage.getItem('mp_theme');if(t==='light')document.documentElement.classList.remove('dark');else document.documentElement.classList.add('dark');})()</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&family=Playfair+Display:wght@700;900&display=swap"/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"/>
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: { extend: { fontFamily: { sans: ['Inter','sans-serif'] } } }
+}
+</script>
+<style>
+/* ── Design tokens ────────────────────────────────────────────── */
+:root {
+  --left-bg:       #0f1117;
+  --right-bg:      #f5f5f5; /* = --mp-bg */
+  --right-surface: #ffffff;
+  --right-border:  #e5e7eb;
+  --right-text:    #111827;
+  --right-muted:   #6b7280;
+  --right-input:   #ffffff;
+  --right-ph:      #9ca3af;
+}
+.dark {
+  --left-bg:       #0b0d14;
+  --right-bg:      #101622; /* = --mp-bg dark */
+  --right-surface: #1c2230;
+  --right-border:  #2d3548;
+  --right-text:    #e2e8f0;
+  --right-muted:   #94a3b8;
+  --right-input:   #1c2230;
+  --right-ph:      #475569;
+}
+
+/* ── Base ─────────────────────────────────────────────────────── */
+* { box-sizing: border-box; font-family: 'Inter', sans-serif; margin: 0; padding: 0; }
+html, body { height: 100%; }
+body { display: flex; min-height: 100vh; background: var(--right-bg); }
+
+/* ── Left panel ───────────────────────────────────────────────── */
+.left-panel {
+  background: var(--left-bg);
+  position: relative;
+  overflow: hidden;
+}
+.left-panel::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(ellipse 60% 50% at 10% 60%, rgba(19,91,236,0.08) 0%, transparent 70%),
+    radial-gradient(ellipse 50% 40% at 90% 10%, rgba(100,60,220,0.05) 0%, transparent 60%);
+  pointer-events: none;
+}
+
+/* ── Right panel ──────────────────────────────────────────────── */
+.right-panel {
+  background: var(--right-bg);
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 2.5rem 2rem;
+  min-height: 100vh;
+  overflow-y: auto;
+}
+
+/* ── Serif headline ───────────────────────────────────────────── */
+.headline {
+  font-family: 'Playfair Display', Georgia, serif;
+  font-weight: 900;
+  color: #ffffff;
+  line-height: 1.12;
+  letter-spacing: -0.02em;
+}
+
+/* ── Form elements ────────────────────────────────────────────── */
+.form-label {
+  display: block;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--right-muted);
+  margin-bottom: 0.375rem;
+  letter-spacing: 0.01em;
+}
+.form-input {
+  width: 100%;
+  padding: 0.625rem 0.875rem;
+  background: var(--right-input);
+  border: 1px solid var(--right-border);
+  border-radius: 0.5rem;
+  color: var(--right-text);
+  font-size: 0.875rem;
+  outline: none;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.form-input:focus {
+  border-color: #135bec;
+  box-shadow: 0 0 0 3px rgba(19,91,236,0.14);
+}
+.form-input::placeholder { color: var(--right-ph); }
+
+/* Autofill */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--right-text);
+  -webkit-box-shadow: 0 0 0px 1000px var(--right-input) inset;
+  transition: background-color 5000s ease-in-out 0s;
+}
+
+/* ── Primary button (solid, no blue) ──────────────────────────── */
+.btn-primary {
+  width: 100%;
+  padding: 0.75rem;
+  background: #111827;
+  color: #ffffff;
+  font-weight: 700;
+  font-size: 0.9rem;
+  border-radius: 0.5rem;
+  border: none;
+  cursor: pointer;
+  transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  margin-top: 0.5rem;
+}
+/* Dark mode: invert so button stands out on dark right panel */
+.dark .btn-primary {
+  background: #e2e8f0;
+  color: #111827;
+}
+.btn-primary:hover:not(:disabled) {
+  background: #1f2937;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.2);
+}
+.dark .btn-primary:hover:not(:disabled) {
+  background: #f1f5f9;
+  box-shadow: 0 4px 14px rgba(0,0,0,0.35);
+}
+.btn-primary:active:not(:disabled) { transform: translateY(1px); }
+.btn-primary:disabled { opacity: 0.45; cursor: not-allowed; }
+
+/* ── Misc ─────────────────────────────────────────────────────── */
+.error-box {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.75rem;
+  border-radius: 0.5rem;
+  background: rgba(239,68,68,0.08);
+  border: 1px solid rgba(239,68,68,0.25);
+  color: #f87171;
+  font-size: 0.8rem;
+}
+.pwd-toggle {
+  position: absolute;
+  right: 0.75rem;
+  top: 50%;
+  transform: translateY(-50%);
+  background: none;
+  border: none;
+  cursor: pointer;
+  color: var(--right-ph);
+  display: flex;
+  align-items: center;
+  transition: color 0.15s;
+  padding: 0;
+}
+.pwd-toggle:hover { color: var(--right-muted); }
+.material-symbols-outlined { font-variation-settings: 'FILL' 0, 'wght' 400, 'GRAD' 0, 'opsz' 24; }
+
+/* ── Animations ───────────────────────────────────────────────── */
+@keyframes fadeSlideUp { from { opacity:0; transform:translateY(14px); } to { opacity:1; transform:translateY(0); } }
+.fade-slide-up { animation: fadeSlideUp 0.4s ease-out; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.spinner {
+  width: 17px; height: 17px;
+  border-radius: 50%;
+  border: 2px solid rgba(255,255,255,0.25);
+  border-top-color: #135bec;
+  animation: spin .8s linear infinite;
+  display: inline-block; flex-shrink: 0;
+}
+
+/* Stats divider */
+.stats-rule { border-top: 1px solid rgba(255,255,255,0.1); }
+</style>
+</head>
+<body>
+
+<!-- Theme toggle (top-right) -->
+<button id="themeToggle" onclick="toggleTheme()" title="Cambiar tema"
+  class="fixed top-4 right-4 z-50 flex items-center justify-center size-9 rounded-lg border transition-colors"
+  style="border-color:var(--right-border);background:var(--right-surface);color:var(--right-muted);cursor:pointer;">
+  <span id="themeIcon" class="material-symbols-outlined" style="font-size:18px">dark_mode</span>
+</button>
+
+<!-- ================================================================ -->
+<!-- LEFT PANEL — 55% branding                                        -->
+<!-- ================================================================ -->
+<div class="left-panel hidden lg:flex lg:w-[55%] flex-col justify-between p-12">
+
+  <!-- Logo top-left -->
+  <div style="position:relative;z-index:10;display:flex;align-items:center;gap:0.75rem;">
+    <div style="background:#135bec;padding:0.5rem;border-radius:0.75rem;display:flex;align-items:center;justify-content:center;box-shadow:0 4px 14px rgba(19,91,236,0.35);">
+      <span class="material-symbols-outlined" style="font-size:24px;color:white;">insights</span>
+    </div>
+    <span style="color:white;font-size:1.25rem;font-weight:900;letter-spacing:-0.02em;">MarketPulse</span>
+  </div>
+
+  <!-- Headline + subtitle — vertically centered in remaining space -->
+  <div style="position:relative;z-index:10;flex:1;display:flex;flex-direction:column;justify-content:center;padding:3rem 0 2rem;">
+    <h2 class="headline" style="font-size:clamp(2.1rem,3.2vw,2.9rem);max-width:18ch;">
+      Encuentra el lugar<br>ideal para<br>tu negocio.
+    </h2>
+    <p style="color:#94a3b8;font-size:1rem;line-height:1.65;max-width:36ch;margin-top:1.25rem;">
+      Analiza zonas, competencia y demografía en la Zona Metropolitana de Guadalajara con datos reales del INEGI.
+    </p>
+  </div>
+
+  <!-- Stats at bottom -->
+  <div style="position:relative;z-index:10;" class="stats-rule pt-6">
+    <div style="display:flex;gap:2.5rem;align-items:flex-start;">
+      <div>
+        <p style="color:white;font-size:1.5rem;font-weight:900;letter-spacing:-0.02em;">225K+</p>
+        <p style="color:#64748b;font-size:0.75rem;margin-top:0.2rem;">Negocios</p>
+      </div>
+      <div>
+        <p style="color:white;font-size:1.5rem;font-weight:900;letter-spacing:-0.02em;">1,900+</p>
+        <p style="color:#64748b;font-size:0.75rem;margin-top:0.2rem;">Zonas</p>
+      </div>
+      <div>
+        <p style="color:white;font-size:1.5rem;font-weight:900;letter-spacing:-0.02em;">8</p>
+        <p style="color:#64748b;font-size:0.75rem;margin-top:0.2rem;">Municipios</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- RIGHT PANEL — Auth form                                          -->
+<!-- ================================================================ -->
+<div class="right-panel">
+
+  <!-- Mobile logo (only visible on < lg) -->
+  <div class="lg:hidden" style="display:flex;align-items:center;gap:0.625rem;margin-bottom:2rem;">
+    <div style="background:#135bec;padding:0.375rem;border-radius:0.5rem;display:flex;align-items:center;justify-content:center;">
+      <span class="material-symbols-outlined" style="font-size:20px;color:white;">insights</span>
+    </div>
+    <span style="color:var(--right-text);font-size:1.25rem;font-weight:900;letter-spacing:-0.02em;">MarketPulse</span>
+  </div>
+
+  <div class="fade-slide-up" style="width:100%;max-width:380px;">
+
+    <!-- ── Login section ──────────────────────────────────────── -->
+    <div id="loginSection">
+      <div style="margin-bottom:1.75rem;">
+        <h2 style="font-size:1.5rem;font-weight:900;color:var(--right-text);letter-spacing:-0.02em;">Bienvenido de vuelta</h2>
+        <p style="color:var(--right-muted);font-size:0.875rem;margin-top:0.375rem;">Inicia sesión para continuar</p>
+      </div>
+
+      <form id="loginForm" onsubmit="handleLogin(event)" novalidate style="display:flex;flex-direction:column;gap:1rem;">
+        <!-- Email -->
+        <div>
+          <label class="form-label" for="loginEmail">Correo electrónico</label>
+          <input id="loginEmail" type="email" class="form-input" placeholder="tu@email.com" autocomplete="email" required/>
+        </div>
+        <!-- Password -->
+        <div>
+          <label class="form-label" for="loginPassword">Contraseña</label>
+          <div style="position:relative;">
+            <input id="loginPassword" type="password" class="form-input" placeholder="••••••••" autocomplete="current-password" required style="padding-right:2.75rem;"/>
+            <button type="button" class="pwd-toggle" onclick="togglePasswordVisibility('loginPassword',this)">
+              <span class="material-symbols-outlined" style="font-size:18px;">visibility</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Error -->
+        <div id="loginError" class="error-box" style="display:none;">
+          <span class="material-symbols-outlined" style="font-size:16px;flex-shrink:0;">error</span>
+          <span id="loginErrorMsg"></span>
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" id="loginBtn" class="btn-primary">
+          <span id="loginBtnContent">Iniciar sesión</span>
+        </button>
+      </form>
+
+      <p style="text-align:center;font-size:0.875rem;color:var(--right-muted);margin-top:1.5rem;">
+        ¿No tienes cuenta?
+        <button onclick="switchToRegister()" style="color:#135bec;font-weight:600;background:none;border:none;cursor:pointer;margin-left:0.25rem;font-size:inherit;">Regístrate gratis</button>
+      </p>
+    </div>
+
+    <!-- ── Register section ───────────────────────────────────── -->
+    <div id="registerSection" style="display:none;">
+      <div style="margin-bottom:1.75rem;">
+        <h2 style="font-size:1.5rem;font-weight:900;color:var(--right-text);letter-spacing:-0.02em;">Crear cuenta</h2>
+        <p style="color:var(--right-muted);font-size:0.875rem;margin-top:0.375rem;">Accede a todos los análisis de mercado</p>
+      </div>
+
+      <form id="registerForm" onsubmit="handleRegister(event)" novalidate style="display:flex;flex-direction:column;gap:1rem;">
+        <!-- Name -->
+        <div>
+          <label class="form-label" for="regName">Nombre completo</label>
+          <input id="regName" type="text" class="form-input" placeholder="Juan García" autocomplete="name" required/>
+        </div>
+        <!-- Email -->
+        <div>
+          <label class="form-label" for="regEmail">Correo electrónico</label>
+          <input id="regEmail" type="email" class="form-input" placeholder="tu@email.com" autocomplete="email" required/>
+        </div>
+        <!-- Password -->
+        <div>
+          <label class="form-label" for="regPassword">Contraseña</label>
+          <div style="position:relative;">
+            <input id="regPassword" type="password" class="form-input" placeholder="Mínimo 8 caracteres" autocomplete="new-password" required style="padding-right:2.75rem;"/>
+            <button type="button" class="pwd-toggle" onclick="togglePasswordVisibility('regPassword',this)">
+              <span class="material-symbols-outlined" style="font-size:18px;">visibility</span>
+            </button>
+          </div>
+          <div style="display:flex;gap:4px;margin-top:0.5rem;">
+            <div style="height:3px;flex:1;border-radius:999px;background:var(--right-border);" id="s1"></div>
+            <div style="height:3px;flex:1;border-radius:999px;background:var(--right-border);" id="s2"></div>
+            <div style="height:3px;flex:1;border-radius:999px;background:var(--right-border);" id="s3"></div>
+            <div style="height:3px;flex:1;border-radius:999px;background:var(--right-border);" id="s4"></div>
+          </div>
+          <p id="strengthLabel" style="font-size:0.6875rem;margin-top:0.25rem;color:var(--right-muted);"></p>
+        </div>
+        <!-- Confirm -->
+        <div>
+          <label class="form-label" for="regConfirm">Confirmar contraseña</label>
+          <input id="regConfirm" type="password" class="form-input" placeholder="Repite tu contraseña" autocomplete="new-password" required/>
+        </div>
+
+        <!-- Error -->
+        <div id="registerError" class="error-box" style="display:none;">
+          <span class="material-symbols-outlined" style="font-size:16px;flex-shrink:0;">error</span>
+          <span id="registerErrorMsg"></span>
+        </div>
+
+        <!-- Submit -->
+        <button type="submit" id="registerBtn" class="btn-primary">
+          <span id="registerBtnContent">Crear cuenta</span>
+        </button>
+      </form>
+
+      <p style="text-align:center;font-size:0.875rem;color:var(--right-muted);margin-top:1.5rem;">
+        ¿Ya tienes cuenta?
+        <button onclick="switchToLogin()" style="color:#135bec;font-weight:600;background:none;border:none;cursor:pointer;margin-left:0.25rem;font-size:inherit;">Iniciar sesión</button>
+      </p>
+    </div>
+
+  </div>
+</div>
+
+<!-- ================================================================ -->
+<!-- JAVASCRIPT                                                       -->
+<!-- ================================================================ -->
+<script>
+// ── Theme ──────────────────────────────────────────────────────────
+function toggleTheme() {
+  const isDark = document.documentElement.classList.toggle('dark');
+  localStorage.setItem('mp_theme', isDark ? 'dark' : 'light');
+  document.getElementById('themeIcon').textContent = isDark ? 'dark_mode' : 'light_mode';
+}
+document.getElementById('themeIcon').textContent =
+  document.documentElement.classList.contains('dark') ? 'dark_mode' : 'light_mode';
+
+// ── Redirect if already logged in ─────────────────────────────────
+(function() {
+  const token = localStorage.getItem('mp_token');
+  if (token) {
+    try {
+      const payload = JSON.parse(atob(token.split('.')[1]));
+      if (payload.exp * 1000 > Date.now()) { window.location.replace('/'); return; }
+    } catch {}
+    localStorage.removeItem('mp_token');
+    localStorage.removeItem('mp_user');
+  }
+})();
+
+// ── Helpers ────────────────────────────────────────────────────────
+function showError(id, msg) {
+  const box = document.getElementById(id + 'Error');
+  document.getElementById(id + 'ErrorMsg').textContent = msg;
+  box.style.display = 'flex';
+}
+function hideError(id) { document.getElementById(id + 'Error').style.display = 'none'; }
+
+function setLoading(btnId, contentId, loading) {
+  const btn = document.getElementById(btnId);
+  const content = document.getElementById(contentId);
+  if (loading) {
+    btn.disabled = true;
+    content.innerHTML = '<span class="spinner"></span> Procesando...';
+  } else {
+    btn.disabled = false;
+  }
+}
+
+function togglePasswordVisibility(inputId, btn) {
+  const input = document.getElementById(inputId);
+  const icon = btn.querySelector('.material-symbols-outlined');
+  const isHidden = input.type === 'password';
+  input.type = isHidden ? 'text' : 'password';
+  icon.textContent = isHidden ? 'visibility_off' : 'visibility';
+}
+
+// ── Password strength ──────────────────────────────────────────────
+const strengthColors = ['', '#ef4444', '#f97316', '#eab308', '#10b981'];
+const strengthLabels = ['', 'Débil', 'Regular', 'Buena', 'Fuerte'];
+
+document.getElementById('regPassword').addEventListener('input', function() {
+  const v = this.value;
+  let s = 0;
+  if (v.length >= 8) s++;
+  if (/[A-Z]/.test(v)) s++;
+  if (/[0-9]/.test(v)) s++;
+  if (/[^A-Za-z0-9]/.test(v)) s++;
+  for (let i = 1; i <= 4; i++) {
+    document.getElementById('s' + i).style.background =
+      i <= s ? strengthColors[s] : 'var(--right-border)';
+  }
+  const lbl = document.getElementById('strengthLabel');
+  lbl.textContent = strengthLabels[s];
+  lbl.style.color = s ? strengthColors[s] : 'var(--right-muted)';
+});
+
+// ── Form switching ─────────────────────────────────────────────────
+function switchToRegister() {
+  document.getElementById('loginSection').style.display = 'none';
+  document.getElementById('registerSection').style.display = 'block';
+  hideError('register');
+  document.getElementById('regName').focus();
+}
+function switchToLogin() {
+  document.getElementById('registerSection').style.display = 'none';
+  document.getElementById('loginSection').style.display = 'block';
+  hideError('login');
+  document.getElementById('loginEmail').focus();
+}
+
+// ── Auth handlers ──────────────────────────────────────────────────
+async function handleLogin(e) {
+  e.preventDefault();
+  hideError('login');
+  const email = document.getElementById('loginEmail').value.trim();
+  const password = document.getElementById('loginPassword').value;
+  if (!email || !password) { showError('login', 'Completa todos los campos'); return; }
+
+  setLoading('loginBtn', 'loginBtnContent', true);
+  try {
+    const res = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showError('login', data.error || 'Error al iniciar sesión');
+      document.getElementById('loginBtnContent').textContent = 'Iniciar sesión';
+      document.getElementById('loginBtn').disabled = false;
+      return;
+    }
+    localStorage.setItem('mp_token', data.token);
+    localStorage.setItem('mp_user', JSON.stringify(data.user));
+    window.location.replace('/');
+  } catch {
+    showError('login', 'Error de conexión. Intenta de nuevo.');
+    document.getElementById('loginBtnContent').textContent = 'Iniciar sesión';
+    document.getElementById('loginBtn').disabled = false;
+  }
+}
+
+async function handleRegister(e) {
+  e.preventDefault();
+  hideError('register');
+  const name     = document.getElementById('regName').value.trim();
+  const email    = document.getElementById('regEmail').value.trim();
+  const password = document.getElementById('regPassword').value;
+  const confirm  = document.getElementById('regConfirm').value;
+
+  if (!name || !email || !password || !confirm) { showError('register', 'Completa todos los campos'); return; }
+  if (password !== confirm) { showError('register', 'Las contraseñas no coinciden'); return; }
+  if (password.length < 8)  { showError('register', 'La contraseña debe tener al menos 8 caracteres'); return; }
+
+  setLoading('registerBtn', 'registerBtnContent', true);
+  try {
+    const res = await fetch('/api/auth/register', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name, email, password }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      showError('register', data.error || 'Error al registrarse');
+      document.getElementById('registerBtnContent').textContent = 'Crear cuenta';
+      document.getElementById('registerBtn').disabled = false;
+      return;
+    }
+    localStorage.setItem('mp_token', data.token);
+    localStorage.setItem('mp_user', JSON.stringify(data.user));
+    window.location.replace('/');
+  } catch {
+    showError('register', 'Error de conexión. Intenta de nuevo.');
+    document.getElementById('registerBtnContent').textContent = 'Crear cuenta';
+    document.getElementById('registerBtn').disabled = false;
+  }
+}
+</script>
+</body>
+</html>

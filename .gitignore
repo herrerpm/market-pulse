@@ -1,0 +1,40 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+*.egg-info/
+dist/
+build/
+
+# Runtime secrets, databases & environment files
+.env
+.env.*
+users.db
+.jwt_secret
+
+# Runtime caches (embeddings, model artifacts)
+.cache/
+
+# Raw INEGI / ENIGH datasets (download separately; see README)
+denue_inegi_14_.csv
+concentradohogar.csv
+poblacion.csv
+trabajos.csv
+data/
+*.csv
+*.parquet
+*.npz
+*.npy
+
+# IDE / OS / logs
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.claude/
+*.swp
+*.swo
+*.log

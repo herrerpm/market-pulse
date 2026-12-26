@@ -1,0 +1,870 @@
+<!DOCTYPE html>
+<html lang="es" class="dark">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>MarketPulse — Guadalajara</title>
+<script>
+// Auth guard — redirect to /login if no valid token
+(function() {
+  const token = localStorage.getItem('mp_token');
+  if (!token) { window.location.replace('/login'); return; }
+  try {
+    const payload = JSON.parse(atob(token.split('.')[1]));
+    if (payload.exp * 1000 <= Date.now()) {
+      localStorage.removeItem('mp_token');
+      localStorage.removeItem('mp_user');
+      window.location.replace('/login');
+    }
+  } catch { window.location.replace('/login'); }
+})();
+</script>
+<script>(function(){var t=localStorage.getItem('mp_theme');if(t==='light')document.documentElement.classList.remove('dark');else document.documentElement.classList.add('dark');})()</script>
+<script src="https://cdn.tailwindcss.com"></script>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;900&display=swap"/>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Material+Symbols+Outlined:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&display=swap"/>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://unpkg.com/leaflet.heat@0.2.0/dist/leaflet-heat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script>
+tailwind.config = {
+  darkMode: 'class',
+  theme: {
+    extend: {
+      colors: {
+        primary: '#135bec',
+        'surface-dark': 'var(--mp-surface)',
+        'surface-darker': 'var(--mp-bg)',
+        'border-dark': 'var(--mp-border)',
+      },
+      fontFamily: { sans: ['Inter', 'sans-serif'] },
+    }
+  }
+}
+</script>
+<link rel="stylesheet" href="/css/style.css"/>
+</head>
+<body class="h-screen flex flex-col overflow-hidden">
+
+<!-- ================================================================== -->
+<!-- HEADER                                                              -->
+<!-- ================================================================== -->
+<header class="flex items-center justify-between border-b border-border-dark bg-surface-dark px-6 py-3 sticky top-0 z-50">
+  <div class="flex items-center gap-3">
+    <div class="bg-primary p-1.5 rounded-lg text-white flex items-center justify-center">
+      <span class="material-symbols-outlined" style="font-size:22px">insights</span>
+    </div>
+    <div class="flex flex-col leading-none">
+      <h2 class="text-white text-lg font-bold tracking-tight leading-none">MarketPulse</h2>
+      <span class="text-xs text-slate-500 hidden sm:inline mt-0.5">Guadalajara, MEX</span>
+    </div>
+  </div>
+  <nav id="mainNav" class="hidden md:flex items-center gap-8">
+    <a id="editAnalysisBtn" onclick="showScreen('wizard')" class="nav-link text-slate-400 hover:text-primary text-sm font-medium cursor-pointer transition-colors hidden">Editar análisis</a>
+    <a onclick="startFresh()" class="nav-link text-slate-400 hover:text-primary text-sm font-medium cursor-pointer transition-colors">Nuevo Análisis</a>
+  </nav>
+  <div class="flex items-center gap-2">
+    <button id="themeToggle" onclick="toggleTheme()" title="Cambiar tema"
+      class="flex items-center justify-center size-9 rounded-lg border border-border-dark bg-surface-dark hover:border-primary/40 transition-colors">
+      <span id="themeIcon" class="material-symbols-outlined text-slate-400" style="font-size:18px">dark_mode</span>
+    </button>
+    <div class="flex items-center gap-4" id="headerUserSection">
+      <!-- populated by initAuth() -->
+    </div>
+  </div>
+</header>
+
+<!-- ================================================================== -->
+<!-- USER PROFILE MODAL                                                 -->
+<!-- ================================================================== -->
+<div id="userProfileModal" class="fixed inset-0 z-[9999] flex items-center justify-center hidden" onclick="closeProfileIfOutside(event)">
+  <div class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+  <div class="relative z-10 w-full max-w-md mx-4 bg-surface-darker border border-border-dark rounded-2xl shadow-2xl shadow-black/50 overflow-hidden fade-in">
+    <!-- Header -->
+    <div class="flex items-center justify-between px-6 py-5 border-b border-border-dark">
+      <h2 class="text-lg font-bold text-white">Mi Perfil</h2>
+      <button onclick="closeProfileModal()" class="text-slate-400 hover:text-white transition-colors">
+        <span class="material-symbols-outlined" style="font-size:22px">close</span>
+      </button>
+    </div>
+    <!-- Avatar + info -->
+    <div class="px-6 py-6">
+      <div class="flex items-center gap-4 mb-6">
+        <div id="profileAvatar" class="size-14 rounded-full bg-primary/20 border border-primary/30 text-primary font-black text-xl flex items-center justify-center flex-shrink-0"></div>
+        <div class="min-w-0">
+          <h3 id="profileName" class="text-lg font-bold text-white truncate"></h3>
+          <p id="profileEmail" class="text-sm text-slate-400 truncate"></p>
+          <p id="profileSince" class="text-xs text-slate-500 mt-0.5"></p>
+        </div>
+      </div>
+
+      <!-- Edit name section -->
+      <div class="space-y-4">
+        <div>
+          <label class="text-xs font-semibold text-slate-400 uppercase tracking-wider block mb-1.5">Nombre</label>
+          <div class="relative">
+            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" style="font-size:16px">person</span>
+            <input id="editName" type="text" class="w-full pl-9 pr-4 py-2.5 bg-surface-dark border border-border-dark rounded-lg text-white text-sm placeholder-slate-500 focus:border-primary focus:outline-none"/>
+          </div>
+        </div>
+        <div class="pt-1 border-t border-border-dark">
+          <p class="text-xs font-semibold text-slate-400 uppercase tracking-wider mb-3">Cambiar contraseña <span class="text-slate-600 normal-case font-normal">(opcional)</span></p>
+          <div class="space-y-2.5">
+            <div class="relative">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" style="font-size:16px">lock</span>
+              <input id="currentPw" type="password" placeholder="Contraseña actual" class="w-full pl-9 pr-4 py-2.5 bg-surface-dark border border-border-dark rounded-lg text-white text-sm placeholder-slate-500 focus:border-primary focus:outline-none"/>
+            </div>
+            <div class="relative">
+              <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" style="font-size:16px">lock_open</span>
+              <input id="newPw" type="password" placeholder="Nueva contraseña (mínimo 8 caracteres)" class="w-full pl-9 pr-4 py-2.5 bg-surface-dark border border-border-dark rounded-lg text-white text-sm placeholder-slate-500 focus:border-primary focus:outline-none"/>
+            </div>
+          </div>
+        </div>
+        <!-- Profile error/success -->
+        <div id="profileMsg" class="hidden"></div>
+        <!-- Actions -->
+        <div class="flex gap-3 pt-2">
+          <button onclick="saveProfile()" id="saveProfileBtn" class="btn-wiz-primary flex-1 py-2.5 rounded-lg text-sm font-bold flex items-center justify-center gap-1.5 transition-colors">
+            <span class="material-symbols-outlined" style="font-size:16px">save</span> Guardar cambios
+          </button>
+          <button onclick="handleLogout()" class="btn-wiz-back px-4 py-2.5 rounded-lg text-sm font-medium flex items-center gap-1.5 transition-colors">
+            <span class="material-symbols-outlined" style="font-size:16px">logout</span> Salir
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ================================================================== -->
+<!-- BIZ DETAIL MODAL (Mode B — Por qué este giro)                    -->
+<!-- ================================================================== -->
+<div id="bizDetailModal" class="fixed inset-0 z-[9998] flex items-end sm:items-center justify-center hidden" onclick="closeBizDetailIfOutside(event)">
+  <div class="absolute inset-0 bg-black/60 backdrop-blur-sm"></div>
+  <div id="bizDetailPanel" class="relative z-10 w-full max-w-lg mx-4 mb-4 sm:mb-0 bg-surface-darker border border-border-dark rounded-2xl shadow-2xl shadow-black/50 overflow-hidden fade-in max-h-[88vh] flex flex-col">
+    <!-- Header -->
+    <div class="flex items-center justify-between px-5 py-4 border-b border-border-dark shrink-0">
+      <div class="flex items-center gap-3">
+        <div id="bizDetailRankBadge" class="size-9 rounded-xl flex items-center justify-center text-sm font-black"></div>
+        <div>
+          <h2 id="bizDetailTitle" class="text-base font-black text-white leading-tight"></h2>
+          <p id="bizDetailSector" class="text-xs text-slate-400"></p>
+        </div>
+      </div>
+      <button onclick="closeBizDetail()" class="text-slate-400 hover:text-white transition-colors ml-4 shrink-0">
+        <span class="material-symbols-outlined" style="font-size:22px">close</span>
+      </button>
+    </div>
+    <!-- Body: populated by openBizDetail() -->
+    <div id="bizDetailBody" class="overflow-y-auto custom-scrollbar flex-1 p-5 space-y-4"></div>
+  </div>
+</div>
+
+<!-- ================================================================== -->
+<!-- SCREEN: WIZARD                                                     -->
+<!-- ================================================================== -->
+<main id="screen-wizard" class="screen active flex-1 flex flex-col overflow-y-auto">
+
+  <!-- Progress bar -->
+  <div class="px-6 pt-4 pb-2">
+    <div class="max-w-5xl mx-auto w-full">
+      <div class="flex items-center justify-between mb-2">
+        <span id="wizStepCounter" class="text-xs font-semibold text-slate-400">¡Empecemos!</span>
+        <span id="wizStepLabel" class="text-xs text-primary font-medium">Sector del Negocio</span>
+      </div>
+      <div id="wizProgressTrack" class="h-2 w-full bg-slate-800 rounded-full overflow-hidden">
+        <div id="wizProgress" class="h-full rounded-full transition-all duration-500" style="width:0%"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Wizard steps container -->
+  <div class="flex-1 overflow-y-auto custom-scrollbar px-6 py-4">
+    <div class="max-w-5xl mx-auto w-full">
+
+      <!-- STEP 0: Mode Selection -->
+      <div id="wiz-step-0" class="wiz-panel fade-in">
+        <h1 class="text-2xl font-bold text-white mb-1">¿Qué quieres descubrir?</h1>
+        <p class="text-sm text-slate-400 mb-8">Elige el flujo de análisis que necesitas</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-5 max-w-3xl mx-auto">
+
+          <div id="mode-card-location" class="mode-card-full sector-card cursor-pointer border border-border-dark rounded-xl p-7 bg-surface-dark" onclick="selectMode('location')">
+            <div class="flex items-center justify-between mb-5">
+              <div class="mode-icon-wrap">
+                <span class="material-symbols-outlined mode-icon">location_on</span>
+              </div>
+              <div class="mode-indicator">
+                <span class="material-symbols-outlined mode-check">check</span>
+              </div>
+            </div>
+            <h3 class="font-black text-white text-xl mb-2">Mejor Ubicación</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">Ya sé qué negocio quiero abrir. Ayúdame a encontrar la mejor zona.</p>
+          </div>
+
+          <div id="mode-card-business" class="mode-card-full sector-card cursor-pointer border border-border-dark rounded-xl p-7 bg-surface-dark" onclick="selectMode('business')">
+            <div class="flex items-center justify-between mb-5">
+              <div class="mode-icon-wrap">
+                <span class="material-symbols-outlined mode-icon">storefront</span>
+              </div>
+              <div class="mode-indicator">
+                <span class="material-symbols-outlined mode-check">check</span>
+              </div>
+            </div>
+            <h3 class="font-black text-white text-xl mb-2">Mejor Negocio</h3>
+            <p class="text-sm text-slate-400 leading-relaxed">Ya tengo la zona en mente. Ayúdame a encontrar el mejor giro.</p>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- STEP 1: Sector -->
+      <div id="wiz-step-1" class="wiz-panel fade-in hidden">
+        <h1 class="text-2xl font-bold text-white mb-1">Elige el sector de tu negocio</h1>
+        <p class="text-sm text-slate-400 mb-6">Elige el sector que mejor describe tu idea de negocio</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="sectorGrid">
+          <div class="mode-card-full sector-card cursor-pointer border border-border-dark rounded-xl p-7 bg-surface-dark" data-sector="Gastronomia" onclick="selectSector(this)">
+            <div class="flex items-center justify-between mb-5">
+              <div class="mode-icon-wrap"><span class="material-symbols-outlined mode-icon">restaurant</span></div>
+              <div class="mode-indicator"><span class="material-symbols-outlined mode-check">check</span></div>
+            </div>
+            <h3 class="font-bold text-white mb-1">Gastronomía</h3>
+            <p class="text-xs text-slate-400">Restaurantes, cafés, bares, taquerías</p>
+          </div>
+          <div class="mode-card-full sector-card cursor-pointer border border-border-dark rounded-xl p-7 bg-surface-dark" data-sector="Comercio" onclick="selectSector(this)">
+            <div class="flex items-center justify-between mb-5">
+              <div class="mode-icon-wrap"><span class="material-symbols-outlined mode-icon">shopping_bag</span></div>
+              <div class="mode-indicator"><span class="material-symbols-outlined mode-check">check</span></div>
+            </div>
+            <h3 class="font-bold text-white mb-1">Comercio</h3>
+            <p class="text-xs text-slate-400">Abarrotes, farmacias, ropa, papelerías</p>
+          </div>
+          <div class="mode-card-full sector-card cursor-pointer border border-border-dark rounded-xl p-7 bg-surface-dark" data-sector="Servicios" onclick="selectSector(this)">
+            <div class="flex items-center justify-between mb-5">
+              <div class="mode-icon-wrap"><span class="material-symbols-outlined mode-icon">handshake</span></div>
+              <div class="mode-indicator"><span class="material-symbols-outlined mode-check">check</span></div>
+            </div>
+            <h3 class="font-bold text-white mb-1">Servicios</h3>
+            <p class="text-xs text-slate-400">Salones, lavanderías, talleres mecánicos</p>
+          </div>
+          <div class="mode-card-full sector-card cursor-pointer border border-border-dark rounded-xl p-7 bg-surface-dark" data-sector="Salud" onclick="selectSector(this)">
+            <div class="flex items-center justify-between mb-5">
+              <div class="mode-icon-wrap"><span class="material-symbols-outlined mode-icon">local_hospital</span></div>
+              <div class="mode-indicator"><span class="material-symbols-outlined mode-check">check</span></div>
+            </div>
+            <h3 class="font-bold text-white mb-1">Salud y Bienestar</h3>
+            <p class="text-xs text-slate-400">Consultorios, gimnasios, veterinarias</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 2: Business Type -->
+      <div id="wiz-step-2" class="wiz-panel fade-in hidden">
+        <h1 class="text-2xl font-bold text-white mb-1">Selecciona tu tipo de negocio</h1>
+        <p class="text-sm text-slate-400 mb-6">Describe o elige el tipo de negocio que quieres abrir</p>
+
+        <!-- AI Semantic Search -->
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3" id="typeGrid"></div>
+        <div class="mt-6 mb-6 border border-primary/30 rounded-xl p-5 bg-gradient-to-br from-primary/10 to-purple-500/5">
+          <div class="flex items-center gap-2 mb-2">
+            <span class="material-symbols-outlined text-primary">auto_awesome</span>
+            <h3 class="font-bold text-white">No encuentras tu giro? Busca con IA!</h3>
+          </div>
+          <p class="text-xs text-slate-400 mb-3">Describe tu idea de negocio con tus propias palabras!</p>
+          <div class="flex gap-2">
+            <input id="aiSearch" placeholder="ej: cafeteria de especialidad, restaurante vegano, sushi de lujo, coworking..."
+                   class="flex-1 px-3 py-2 rounded-lg bg-surface-darker border border-border-dark text-white text-sm placeholder-slate-500"
+                   onkeydown="if(event.key==='Enter')runAiSearch()"/>
+            <button onclick="runAiSearch()" class="px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-white text-sm font-bold flex items-center gap-1 transition-colors">
+              <span class="material-symbols-outlined" style="font-size:16px">search</span> Buscar
+            </button>
+          </div>
+          <div id="aiSearchResults" class="mt-3 hidden"></div>
+        </div>
+      </div>
+
+      <!-- STEP 3: Municipalities + Weights -->
+      <div id="wiz-step-3" class="wiz-panel fade-in hidden">
+        <h1 class="text-2xl font-bold text-white mb-1">Configura tu análisis</h1>
+        <div class="flex flex-col lg:flex-row gap-6">
+          <!-- Municipalities -->
+          <div class="card-shadow flex-1 border border-border-dark rounded-xl p-5 bg-surface-dark">
+            <h3 class="font-bold text-white mb-3 flex items-center gap-2">
+              <span class="material-symbols-outlined text-primary">location_on</span> Municipios
+            </h3>
+            <div id="muniGrid" class="grid grid-cols-2 gap-2"></div>
+          </div>
+          <!-- Weights -->
+          <div class="card-shadow flex-1 border border-border-dark rounded-xl p-5 bg-surface-dark">
+            <h3 class="font-bold text-white mb-1 flex items-center gap-2">
+              <span class="material-symbols-outlined text-primary">tune</span> ¿Qué factores te importan más?
+            </h3>
+
+            <div class="space-y-6">
+
+              <!-- ISC -->
+              <div>
+                <p class="text-sm font-semibold text-white mb-1">¿Qué tan importante es que haya <span class="text-primary">poca competencia</span> cerca de tu negocio?</p>
+                <div class="flex items-center gap-3">
+                  <span class="text-xs text-slate-500 w-16 text-right shrink-0">No importa</span>
+                  <input type="range" id="wIsc" min="0" max="5" step="1" value="0" class="flex-1" oninput="updateWeight(this)"/>
+                  <span class="text-xs text-slate-500 w-16 shrink-0">Lo más<br/>importante</span>
+                </div>
+                <div class="flex justify-center mt-2">
+                  <span id="wIscVal" class="text-xs font-bold text-primary bg-primary/10 border border-primary/25 rounded-full px-3 py-0.5">No importa</span>
+                </div>
+              </div>
+
+              <!-- IAD -->
+              <div>
+                <p class="text-sm font-semibold text-white mb-1">¿Qué tan importante es que el nivel de <span class="text-emerald-400"> gasto y actividad comercial</span> de la zona sea compatible con tu negocio?</p>
+                <div class="flex items-center gap-3">
+                  <span class="text-xs text-slate-500 w-16 text-right shrink-0">No importa</span>
+                  <input type="range" id="wIad" min="0" max="5" step="1" value="0" class="flex-1" oninput="updateWeight(this)"/>
+                  <span class="text-xs text-slate-500 w-16 shrink-0">Lo más<br/>importante</span>
+                </div>
+                <div class="flex justify-center mt-2">
+                  <span id="wIadVal" class="text-xs font-bold text-emerald-400 bg-emerald-400/10 border border-emerald-400/25 rounded-full px-3 py-0.5">No importa</span>
+                </div>
+              </div>
+
+              <!-- Income -->
+              <div>
+                <p class="text-sm font-semibold text-white mb-1">¿Qué tan importante es que tus clientes tengan <span class="text-amber-400">poder de compra</span>?</p>
+                <div class="flex items-center gap-3">
+                  <span class="text-xs text-slate-500 w-16 text-right shrink-0">No importa</span>
+                  <input type="range" id="wInc" min="0" max="5" step="1" value="0" class="flex-1" oninput="updateWeight(this)"/>
+                  <span class="text-xs text-slate-500 w-16 shrink-0">Lo más<br/>importante</span>
+                </div>
+                <div class="flex justify-center mt-2">
+                  <span id="wIncVal" class="text-xs font-bold text-amber-400 bg-amber-400/10 border border-amber-400/25 rounded-full px-3 py-0.5">No importa</span>
+                </div>
+              </div>
+
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP 4: Confirm & Launch -->
+      <div id="wiz-step-4" class="wiz-panel fade-in hidden">
+        <h1 class="text-2xl font-bold text-white mb-1">Listo para el análisis</h1>
+        <p class="text-sm text-slate-400 mb-6">Resumen de tu configuración</p>
+        <div class="card-shadow border border-border-dark rounded-xl p-6 bg-surface-dark max-w-2xl mx-auto">
+          <div class="space-y-4">
+            <div class="flex justify-between items-center border-b border-border-dark pb-3">
+              <span class="text-sm text-slate-400">Tipo de negocio</span>
+              <span id="summaryType" class="text-sm font-bold text-white"></span>
+            </div>
+            <div class="flex justify-between items-center border-b border-border-dark pb-3">
+              <span class="text-sm text-slate-400">Municipios</span>
+              <span id="summaryMunis" class="text-sm text-white"></span>
+            </div>
+            <div class="flex justify-between items-center border-b border-border-dark pb-3">
+              <span class="text-sm text-slate-400">Factores de evaluación</span>
+              <span id="summaryWeights" class="text-sm text-white"></span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-sm text-slate-400">Colonias a analizar</span>
+              <span class="text-sm font-bold text-emerald-400">~1,900</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+      <!-- ================================================================ -->
+      <!-- MODE B WIZARD PANELS: Best business for a location              -->
+      <!-- ================================================================ -->
+
+      <!-- STEP B1: Municipio -->
+      <div id="wiz-b-step-1" class="wiz-panel fade-in hidden">
+        <h1 class="text-2xl font-bold text-white mb-1">¿En qué municipio está tu zona?</h1>
+        <p class="text-sm text-slate-400 mb-6">Selecciona el municipio de la Zona Metropolitana de Guadalajara</p>
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4" id="bizMuniGrid"></div>
+      </div>
+
+      <!-- STEP B2: Colonia -->
+      <div id="wiz-b-step-2" class="wiz-panel fade-in hidden">
+        <h1 class="text-2xl font-bold text-white mb-1">Selecciona la colonia o zona</h1>
+        <p class="text-sm text-slate-400 mb-6">Busca la colonia donde quieres evaluar oportunidades de negocio</p>
+        <div class="flex gap-2 mb-4">
+          <div class="relative flex-1">
+            <span class="material-symbols-outlined absolute left-3 top-1/2 -translate-y-1/2 text-slate-500" style="font-size:18px">search</span>
+            <input id="coloniaSearch" type="text" placeholder="Buscar colonia..." class="w-full pl-9 pr-4 py-2.5 rounded-lg bg-surface-dark border border-border-dark text-white placeholder-slate-500 focus:border-primary focus:outline-none transition-colors" oninput="filterColonias(this.value)"/>
+          </div>
+        </div>
+        <div id="coloniaList" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-3 max-h-96 overflow-y-auto custom-scrollbar px-0.5 pb-2"></div>
+      </div>
+
+      <!-- STEP B3: Weights + Radius -->
+      <div id="wiz-b-step-3" class="wiz-panel fade-in hidden">
+        <h1 class="text-2xl font-bold text-white mb-1">Configura el análisis</h1>
+        <p class="text-sm text-slate-400 mb-6">Ajusta los parámetros del modelo de evaluación</p>
+        <div class="flex flex-col lg:flex-row gap-6">
+          <div class="card-shadow flex-1 border border-border-dark rounded-xl p-5 bg-surface-dark">
+            <h3 class="font-bold text-white mb-1 flex items-center gap-2"><span class="material-symbols-outlined text-primary">tune</span> ¿Qué factores te importan más?</h3>
+            <div class="space-y-6">
+              <div>
+                <p class="text-sm font-semibold text-white mb-1">¿Qué tan importante es que haya <span class="text-primary">poca competencia</span> de ese giro en la zona?</p>
+                <div class="flex items-center gap-3 mt-2">
+                  <span class="text-xs text-slate-500 w-16 text-right shrink-0">No importa</span>
+                  <input type="range" id="bwIsc" min="0" max="5" step="1" value="0" class="flex-1" oninput="updateBWeight(this)"/>
+                  <span class="text-xs text-slate-500 w-16 shrink-0">Lo más<br/>importante</span>
+                </div>
+                <div class="flex justify-center mt-2"><span id="bwIscVal" class="text-xs font-bold text-primary bg-primary/10 border border-primary/25 rounded-full px-3 py-0.5">No importa</span></div>
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-white mb-1">¿Qué tan importante es que el <span class="text-emerald-400">nivel de actividad comercial</span> de la zona sea compatible con ese tipo de negocio?</p>
+                <div class="flex items-center gap-3 mt-2">
+                  <span class="text-xs text-slate-500 w-16 text-right shrink-0">No importa</span>
+                  <input type="range" id="bwIad" min="0" max="5" step="1" value="0" class="flex-1" oninput="updateBWeight(this)"/>
+                  <span class="text-xs text-slate-500 w-16 shrink-0">Lo más<br/>importante</span>
+                </div>
+                <div class="flex justify-center mt-2"><span id="bwIadVal" class="text-xs font-bold text-emerald-400 bg-emerald-400/10 border border-emerald-400/25 rounded-full px-3 py-0.5">No importa</span></div>
+              </div>
+              <div>
+                <p class="text-sm font-semibold text-white mb-1">¿Qué tan importante es que los habitantes de la zona tengan <span class="text-amber-400">poder de compra</span> para ese negocio?</p>
+                <div class="flex items-center gap-3 mt-2">
+                  <span class="text-xs text-slate-500 w-16 text-right shrink-0">No importa</span>
+                  <input type="range" id="bwInc" min="0" max="5" step="1" value="0" class="flex-1" oninput="updateBWeight(this)"/>
+                  <span class="text-xs text-slate-500 w-16 shrink-0">Lo más<br/>importante</span>
+                </div>
+                <div class="flex justify-center mt-2"><span id="bwIncVal" class="text-xs font-bold text-amber-400 bg-amber-400/10 border border-amber-400/25 rounded-full px-3 py-0.5">No importa</span></div>
+              </div>
+            </div>
+          </div>
+          <div class="card-shadow w-full lg:w-72 border border-border-dark rounded-xl p-5 bg-surface-dark">
+            <h3 class="font-bold text-white mb-1 flex items-center gap-2"><span class="material-symbols-outlined text-primary">radar</span> Radio de Análisis</h3>
+            <p class="text-xs text-slate-500 mb-5">Distancia en km para contar competidores y negocios complementarios de cada giro.</p>
+            <div class="flex flex-col items-center gap-2">
+              <span class="text-4xl font-black text-white" id="radiusDisplay">1.5</span>
+              <span class="text-slate-400 text-sm font-medium">kilómetros</span>
+              <input type="range" id="bRadius" min="5" max="50" step="5" value="15" class="w-full mt-2" oninput="updateRadius(this)"/>
+              <div class="flex justify-between w-full text-xs text-slate-500 mt-1"><span>0.5 km</span><span>5.0 km</span></div>
+            </div>
+            <div class="mt-4 p-3 rounded-lg bg-surface-darker border border-border-dark space-y-2">
+              <p class="text-xs text-slate-400"><span class="text-white font-bold">Radio pequeño</span> (0.5–1 km): Análisis hiperlocal, ideal para abarrotes, farmacias, salones de belleza.</p>
+              <p class="text-xs text-slate-400"><span class="text-white font-bold">Radio grande</span> (2–5 km): Captura competencia de zonas vecinas, ideal para restaurantes premium, gimnasios, consultorios.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- STEP B4: Summary -->
+      <div id="wiz-b-step-4" class="wiz-panel fade-in hidden">
+        <h1 class="text-2xl font-bold text-white mb-1">Listo para el análisis</h1>
+        <p class="text-sm text-slate-400 mb-6">Resumen de tu configuración</p>
+        <div class="card-shadow border border-border-dark rounded-xl p-6 bg-surface-dark max-w-2xl mx-auto">
+          <div class="space-y-4">
+            <div class="flex justify-between items-center border-b border-border-dark pb-3">
+              <span class="text-sm text-slate-400">Colonia / Zona</span>
+              <span id="bSummaryColonia" class="text-sm font-bold text-white"></span>
+            </div>
+            <div class="flex justify-between items-center border-b border-border-dark pb-3">
+              <span class="text-sm text-slate-400">Municipio</span>
+              <span id="bSummaryMuni" class="text-sm text-white"></span>
+            </div>
+            <div class="flex justify-between items-center border-b border-border-dark pb-3">
+              <span class="text-sm text-slate-400">Radio de análisis</span>
+              <span id="bSummaryRadius" class="text-sm text-white"></span>
+            </div>
+            <div class="flex justify-between items-center border-b border-border-dark pb-3">
+              <span class="text-sm text-slate-400">Factores de evaluación</span>
+              <span id="bSummaryWeights" class="text-sm text-white"></span>
+            </div>
+            <div class="flex justify-between items-center">
+              <span class="text-sm text-slate-400">Giros a evaluar</span>
+              <span id="bizTypeCountDisplay" class="text-sm font-bold text-emerald-400">— tipos de negocio</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Bottom navigation -->
+  <div class="border-t border-border-dark px-6 py-4">
+    <div class="max-w-5xl mx-auto flex justify-between items-center">
+      <button id="wizBack" onclick="wizardBack()" class="btn-wiz-back px-6 py-2.5 rounded-lg font-medium transition-colors hidden flex items-center gap-1.5">
+        <span class="material-symbols-outlined" style="font-size:18px">arrow_back</span> Atrás
+      </button>
+      <div></div>
+      <button id="wizNext" onclick="wizardNext()" class="px-8 py-3 rounded-lg btn-wiz-primary font-bold transition-all flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed" disabled>
+        <span id="wizNextLabel">Continuar</span>
+        <span class="material-symbols-outlined text-sm">arrow_forward</span>
+      </button>
+    </div>
+  </div>
+</main>
+
+<!-- ================================================================== -->
+<!-- SCREEN: LOADING                                                    -->
+<!-- ================================================================== -->
+<main id="screen-loading" class="screen flex-1 flex flex-col items-center justify-center gap-4">
+  <div class="relative">
+    <div class="size-16 border-4 border-primary/20 border-t-primary rounded-full animate-spin"></div>
+  </div>
+  <h2 id="loadingTitle" class="text-xl font-bold text-white mt-4">Analizando el mercado...</h2>
+  <p id="loadingSubtitle" class="text-sm text-slate-400">Esto puede tardar unos segundos…</p>
+</main>
+
+<!-- ================================================================== -->
+<!-- SCREEN: DASHBOARD                                                  -->
+<!-- ================================================================== -->
+<main id="screen-dashboard" class="screen flex-1 flex flex-col overflow-hidden">
+
+  <!-- KPI strip -->
+  <div class="px-6 py-3 border-b border-border-dark flex items-center justify-center gap-3 overflow-x-auto">
+    <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-border-dark min-w-fit">
+      <span class="material-symbols-outlined text-primary" style="font-size:20px">storefront</span>
+      <div>
+        <p id="kpiBusinesses" class="text-base font-black text-white leading-tight">—</p>
+        <p class="text-xs text-slate-500 uppercase tracking-wider">Negocios</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-border-dark min-w-fit">
+      <span class="material-symbols-outlined text-rose-400" style="font-size:20px">groups</span>
+      <div>
+        <p id="kpiCompetitors" class="text-base font-black text-white leading-tight">—</p>
+        <p class="text-xs text-slate-500 uppercase tracking-wider">Competidores</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-border-dark min-w-fit">
+      <span class="material-symbols-outlined text-emerald-400" style="font-size:20px">trending_up</span>
+      <div>
+        <p id="kpiAvgScore" class="text-base font-black text-white leading-tight">—</p>
+        <p class="text-xs text-slate-500 uppercase tracking-wider">Score Prom.</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-border-dark min-w-fit">
+      <span class="material-symbols-outlined text-purple-400" style="font-size:20px">grid_view</span>
+      <div>
+        <p id="kpiZones" class="text-base font-black text-white leading-tight">—</p>
+        <p class="text-xs text-slate-500 uppercase tracking-wider">Zonas</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main: Left Rankings + Right Panel -->
+  <div class="flex-1 flex overflow-hidden min-h-0">
+
+    <!-- Left: Rankings full height -->
+    <div class="w-[380px] shrink-0 flex flex-col border-r border-border-dark overflow-hidden">
+      <div class="flex items-center justify-between px-4 pt-4 pb-2 shrink-0">
+        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Top 5 Oportunidades</p>
+        <span id="kpiType" class="px-2 py-0.5 rounded-full bg-primary text-white text-xs font-medium truncate max-w-[140px]"></span>
+      </div>
+      <div class="flex-1 overflow-y-auto custom-scrollbar px-4 pb-4">
+        <div id="rankingList"></div>
+      </div>
+    </div>
+
+    <!-- Right: Toggle + Map or Resumen -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+
+      <!-- Toggle header -->
+      <div class="flex items-center gap-1 px-4 py-2 border-b border-border-dark shrink-0 bg-surface-darker">
+        <button id="btnViewMap" onclick="switchRightPanel('map')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-primary bg-primary/10">
+          <span class="material-symbols-outlined align-middle" style="font-size:13px">map</span> Mapa
+        </button>
+        <button id="btnViewResumen" onclick="switchRightPanel('resumen')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-slate-400 hover:text-slate-200">
+          <span class="material-symbols-outlined align-middle" style="font-size:13px">smart_toy</span> Resumen
+        </button>
+        <div id="agentZoneInfo" class="hidden ml-auto flex items-center gap-2 min-w-0">
+          <p id="agentCurrentZone" class="text-sm font-bold text-white truncate">—</p>
+          <button onclick="investigarDesdeResumen()" class="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-white text-xs font-bold flex items-center gap-1 transition-colors shadow shadow-primary/25 shrink-0">
+            <span class="material-symbols-outlined" style="font-size:14px">auto_awesome</span> Investigar con IA
+          </button>
+          <button onclick="openCurrentZoneDetail()" class="p-1.5 rounded-lg border border-border-dark text-slate-400 hover:text-primary hover:border-primary/40 transition-colors shrink-0" title="Ver detalle completo">
+            <span class="material-symbols-outlined" style="font-size:16px">open_in_new</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Map panel (default) -->
+      <div id="rightPanelMap" class="flex-1 relative min-h-0">
+        <div id="map" class="absolute inset-0"></div>
+        <div class="absolute bottom-4 left-4 bg-surface-darker/90 backdrop-blur-md border border-border-dark rounded-lg p-3 z-[1000]">
+          <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Leyenda</h4>
+          <div class="flex flex-col gap-1.5 text-xs text-slate-300">
+            <div class="flex items-center gap-2"><div class="size-2.5 rounded-full bg-emerald-500"></div> Alta Oportunidad</div>
+            <div class="flex items-center gap-2"><div class="size-2.5 rounded-full bg-yellow-500"></div> Oportunidad Media</div>
+            <div class="flex items-center gap-2"><div class="size-2.5 rounded-full bg-red-500"></div> Baja Oportunidad</div>
+            <div class="flex items-center gap-2"><div class="size-2.5 rounded-full bg-sky-400 opacity-60"></div> Competidor</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Resumen panel (hidden by default) -->
+      <div id="rightPanelResumen" class="hidden flex-1 overflow-y-auto custom-scrollbar p-4 bg-surface-darker">
+        <div id="dashZoneKpis" class="grid grid-cols-2 gap-3 mb-4"></div>
+        <div class="flex flex-col gap-4">
+          <div id="dashAgentSection" class="hidden space-y-2">
+            <div class="flex items-center justify-between">
+              <p class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+                <span class="material-symbols-outlined" style="font-size:13px">travel_explore</span> Investigación IA
+              </p>
+              <button onclick="downloadDashBriefPDF()" class="px-3 py-1.5 rounded-lg border border-primary/40 text-primary text-xs font-bold flex items-center gap-1 hover:bg-primary/10 transition-colors">
+                <span class="material-symbols-outlined" style="font-size:14px">download</span> Descargar PDF
+              </button>
+            </div>
+            <div id="dashAgentThinking" class="ai-thinking hidden p-3 rounded border border-blue-800/50 bg-slate-900/60">
+              <div class="flex items-center gap-2 mb-2">
+                <span class="spinner"></span>
+                <span class="text-xs text-blue-400 font-bold uppercase tracking-wider">Navegando la web…</span>
+              </div>
+              <pre id="dashAgentThinkingText" class="text-xs text-slate-300 whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto custom-scrollbar"></pre>
+            </div>
+            <div id="dashAgentBrief" class="space-y-2"></div>
+          </div>
+          <div class="border border-border-dark rounded-xl p-4 bg-surface-dark">
+            <h3 class="text-sm font-bold text-white mb-3">Qué hay en esta zona</h3>
+            <div id="dashZoneSectors" class="space-y-2"></div>
+          </div>
+          <div class="border border-border-dark rounded-xl p-4 bg-surface-dark">
+            <h3 class="text-sm font-bold text-white mb-3">Negocios más comunes</h3>
+            <div id="dashZoneActivities" class="space-y-2"></div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<!-- ================================================================== -->
+<!-- SCREEN: ZONE DETAIL                                                -->
+<!-- ================================================================== -->
+<main id="screen-zone" class="screen flex-1 flex flex-col overflow-y-auto custom-scrollbar">
+  <div class="max-w-5xl mx-auto w-full px-6 py-6 fade-in">
+    <button onclick="showScreen('dashboard')" class="text-sm text-slate-400 hover:text-primary flex items-center gap-1 mb-4 transition-colors">
+      <span class="material-symbols-outlined" style="font-size:16px">arrow_back</span> Volver al Dashboard
+    </button>
+
+    <div class="flex items-start justify-between mb-6 gap-4 flex-wrap">
+      <div>
+        <h1 id="zoneTitle" class="text-3xl font-black text-white"></h1>
+        <p id="zoneSubtitle" class="text-sm text-slate-400 mt-1"></p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="zoneAgentBtn" onclick="runAgentForZone()" class="px-4 py-2 rounded-lg bg-primary hover:bg-primary/90 text-white text-sm font-bold flex items-center gap-1 transition-colors shadow-lg shadow-primary/25">
+          <span class="material-symbols-outlined" style="font-size:18px">auto_awesome</span> Investigar con IA
+        </button>
+        <div id="zoneBadge" class="px-4 py-2 rounded-full text-sm font-bold"></div>
+      </div>
+    </div>
+
+    <!-- Agent research panel (hidden by default) -->
+    <div id="zoneAgentPanel" class="hidden mb-6 border border-primary/30 rounded-xl p-5 bg-gradient-to-br from-primary/5 to-purple-500/5">
+      <div class="flex items-center justify-between mb-3">
+        <h3 class="font-bold text-white flex items-center gap-2">
+          <span class="material-symbols-outlined text-primary">travel_explore</span>
+          Agente de investigacion
+        </h3>
+        <div class="flex items-center gap-3">
+          <button onclick="downloadBriefPDF()" class="px-3 py-1.5 rounded-lg border border-primary/40 text-primary text-xs font-bold flex items-center gap-1 hover:bg-primary/10 transition-colors">
+            <span class="material-symbols-outlined" style="font-size:14px">download</span> Descargar PDF
+          </button>
+          <button onclick="document.getElementById('zoneAgentPanel').classList.add('hidden')" class="text-slate-400 hover:text-white text-xs">Cerrar</button>
+        </div>
+      </div>
+      <div id="zoneAgentThinking" class="ai-thinking hidden p-3 rounded border border-blue-800/50 bg-slate-900/60 mb-3">
+        <div class="flex items-center gap-2 mb-2">
+          <span class="spinner"></span>
+          <span class="text-xs text-blue-400 font-bold uppercase tracking-wider">Navegando la web…</span>
+        </div>
+        <pre id="zoneAgentThinkingText" class="text-xs text-slate-300 whitespace-pre-wrap leading-relaxed max-h-64 overflow-y-auto custom-scrollbar"></pre>
+      </div>
+      <div id="zoneAgentBrief" class="space-y-3"></div>
+    </div>
+
+    <!-- KPIs -->
+    <div class="grid grid-cols-2 gap-3 mb-6" id="zoneKpis"></div>
+
+    <!-- Charts row -->
+    <div class="flex flex-col lg:flex-row gap-4 mb-6">
+      <div class="flex-1 border border-border-dark rounded-xl p-5 bg-surface-dark">
+        <h3 class="text-sm font-bold text-white mb-4">Qué hay en esta zona</h3>
+        <div id="zoneSectors" class="space-y-2"></div>
+      </div>
+      <div class="flex-1 border border-border-dark rounded-xl p-5 bg-surface-dark">
+        <h3 class="text-sm font-bold text-white mb-4">Negocios más comunes en la zona</h3>
+        <div id="zoneActivities" class="space-y-2 text-sm"></div>
+      </div>
+    </div>
+
+    <!-- Mini map -->
+    <div class="border border-border-dark rounded-xl overflow-hidden" style="height:300px">
+      <div id="zoneMap" class="w-full h-full"></div>
+    </div>
+  </div>
+</main>
+
+<!-- ================================================================== -->
+<!-- SCREEN: BIZRESULTS (Mode B — Best business for a location)        -->
+<!-- ================================================================== -->
+<main id="screen-bizresults" class="screen flex-1 flex flex-col overflow-hidden">
+
+  <!-- KPI strip — mismo estilo que screen-dashboard -->
+  <div class="px-6 py-3 border-b border-border-dark flex items-center justify-center gap-3 overflow-x-auto">
+    <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-border-dark min-w-fit">
+      <span class="material-symbols-outlined text-primary" style="font-size:20px">storefront</span>
+      <div>
+        <p id="bkpiZoneBiz" class="text-base font-black text-white leading-tight">—</p>
+        <p class="text-xs text-slate-500 uppercase tracking-wider">Negocios</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-border-dark min-w-fit">
+      <span class="material-symbols-outlined text-rose-400" style="font-size:20px">groups</span>
+      <div>
+        <p id="bkpiNearby" class="text-base font-black text-white leading-tight">—</p>
+        <p class="text-xs text-slate-500 uppercase tracking-wider">Competidores</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-border-dark min-w-fit">
+      <span class="material-symbols-outlined text-emerald-400" style="font-size:20px">trending_up</span>
+      <div>
+        <p id="bkpiBestScore" class="text-base font-black text-white leading-tight">—</p>
+        <p class="text-xs text-slate-500 uppercase tracking-wider">Score Prom.</p>
+      </div>
+    </div>
+    <div class="flex items-center gap-3 px-4 py-2.5 rounded-xl border border-border-dark min-w-fit">
+      <span class="material-symbols-outlined text-purple-400" style="font-size:20px">grid_view</span>
+      <div>
+        <p id="bkpiTypes" class="text-base font-black text-white leading-tight">—</p>
+        <p class="text-xs text-slate-500 uppercase tracking-wider">Giros</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Main: Left TOP 5 + Right tabs -->
+  <div class="flex-1 flex overflow-hidden min-h-0">
+
+    <!-- Left: Top 5 oportunidades (same style as screen-dashboard) -->
+    <div class="w-[380px] shrink-0 flex flex-col border-r border-border-dark overflow-hidden">
+      <div class="flex items-center justify-between px-4 pt-4 pb-2 shrink-0">
+        <p class="text-xs font-bold text-slate-400 uppercase tracking-wider">Top 5 Oportunidades</p>
+        <span id="bkpiZoneLabel" class="px-2 py-0.5 rounded-full bg-primary text-white text-xs font-medium truncate max-w-[140px]"></span>
+      </div>
+      <div class="flex-1 overflow-y-auto custom-scrollbar px-4 pb-4">
+        <div id="bizRankingList"></div>
+      </div>
+    </div>
+
+    <!-- Right: Tab header + panels -->
+    <div class="flex-1 flex flex-col overflow-hidden">
+
+      <!-- Tab header — pill style idéntico a screen-dashboard -->
+      <div class="flex items-center gap-1 px-4 py-2 border-b border-border-dark shrink-0 bg-surface-darker">
+        <button id="bzBtnMap" onclick="switchBizPanel('map')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-primary bg-primary/10">
+          <span class="material-symbols-outlined align-middle" style="font-size:13px">map</span> Mapa
+        </button>
+        <button id="bzBtnResumen" onclick="switchBizPanel('resumen')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-slate-400 hover:text-slate-200">
+          <span class="material-symbols-outlined align-middle" style="font-size:13px">analytics</span> Resumen
+        </button>
+        <button id="bzBtnZone" onclick="switchBizPanel('zone')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-slate-400 hover:text-slate-200">
+          <span class="material-symbols-outlined align-middle" style="font-size:13px">location_city</span> Zona
+        </button>
+        <button id="bzBtnAgent" onclick="switchBizPanel('agent')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition-colors text-slate-400 hover:text-slate-200">
+          <span class="material-symbols-outlined align-middle" style="font-size:13px">smart_toy</span> IA
+        </button>
+        <div id="bizGiroInfo" class="hidden ml-auto flex items-center gap-2 min-w-0">
+          <p id="bizCurrentGiro" class="text-sm font-bold text-white truncate">—</p>
+          <button onclick="investigarGiroDesdeResumen()" class="px-3 py-1.5 rounded-lg bg-primary hover:bg-primary/90 text-white text-xs font-bold flex items-center gap-1 transition-colors shadow shadow-primary/25 shrink-0">
+            <span class="material-symbols-outlined" style="font-size:14px">auto_awesome</span> Investigar con IA
+          </button>
+          <button onclick="downloadBizBriefPDF()" class="p-1.5 rounded-lg border border-border-dark text-slate-400 hover:text-primary hover:border-primary/40 transition-colors shrink-0" title="Descargar PDF">
+            <span class="material-symbols-outlined" style="font-size:16px">download</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel: Mapa -->
+      <div id="bzPanelMap" class="flex-1 relative min-h-0">
+        <div id="bizMap" class="absolute inset-0"></div>
+        <div class="absolute bottom-4 left-4 bg-surface-darker/90 backdrop-blur-md border border-border-dark rounded-lg p-3 z-[1000]">
+          <h4 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-2">Leyenda</h4>
+          <div class="flex flex-col gap-1.5 text-xs text-slate-300">
+            <div class="flex items-center gap-2"><div class="size-2.5 rounded-full bg-red-500"></div> Zona seleccionada</div>
+            <div class="flex items-center gap-2"><div class="size-2.5 rounded-full bg-sky-400 opacity-60"></div> Negocios cercanos</div>
+            <div class="flex items-center gap-2"><div class="size-2.5 rounded-full border-2 opacity-60" style="border-color:#135bec"></div> Radio de análisis</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Panel: Resumen — análisis de competencia y score -->
+      <div id="bzPanelResumen" class="hidden flex-1 overflow-y-auto custom-scrollbar p-4 bg-surface-darker">
+        <div id="bizResumenKpis" class="grid grid-cols-2 gap-3 mb-4"></div>
+        <h3 class="text-sm font-bold text-white mb-1">Competidores vs. Complementarios</h3>
+        <p class="text-xs text-slate-500 mb-3">Pocos competidores + muchos complementarios = alta oportunidad.</p>
+        <div id="bizCompetitionChart" class="space-y-3 mb-5"></div>
+        <h3 class="text-sm font-bold text-white mb-3">Componentes del Score</h3>
+        <div id="bizScoreComponents" class="space-y-2"></div>
+      </div>
+
+      <!-- Panel: Zona — perfil + distribución + mapa -->
+      <div id="bzPanelZone" class="hidden flex-1 overflow-y-auto custom-scrollbar p-4 bg-surface-darker">
+        <h3 class="text-sm font-bold text-white mb-3">Perfil de la Zona</h3>
+        <div id="bizZoneStats" class="space-y-2 mb-5"></div>
+        <h3 class="text-sm font-bold text-white mb-3">Qué hay en esta zona</h3>
+        <div id="bizSectorDist" class="space-y-2"></div>
+        <h3 class="text-sm font-bold text-white mt-5 mb-3">Negocios más comunes</h3>
+        <div id="bizExistingActivities" class="space-y-1"></div>
+      </div>
+
+      <!-- Panel: IA -->
+      <div id="bzPanelAgent" class="hidden flex-1 overflow-y-auto custom-scrollbar p-4 bg-surface-darker">
+        <h3 class="text-sm font-bold text-white mb-1 flex items-center gap-1">
+          <span class="material-symbols-outlined text-primary" style="font-size:16px">travel_explore</span>
+          Investigación IA del mejor giro
+        </h3>
+        <p class="text-xs text-slate-400 mb-3">Gemini investiga en vivo el potencial del giro seleccionado en esta colonia.</p>
+        <div class="space-y-2 mb-3">
+          <label class="text-xs text-slate-500 uppercase tracking-wider font-bold">Giro a investigar</label>
+          <select id="bizAgentType" class="w-full mt-1 px-2 py-2 rounded bg-surface-dark border border-border-dark text-white text-xs"></select>
+        </div>
+        <button id="bizAgentRunBtn" onclick="runBizAgent()" class="w-full px-3 py-2 rounded bg-primary hover:bg-primary/90 text-white text-xs font-bold flex items-center justify-center gap-1 transition-colors">
+          <span class="material-symbols-outlined" style="font-size:16px">auto_awesome</span> Investigar con Gemini
+        </button>
+        <div id="bizAgentSection" class="hidden mt-3 space-y-2">
+          <div class="flex items-center justify-between">
+            <p class="text-xs font-bold text-slate-400 uppercase tracking-wider flex items-center gap-1">
+              <span class="material-symbols-outlined" style="font-size:13px">travel_explore</span> Investigación IA
+            </p>
+            <button onclick="downloadBizBriefPDF()" class="px-3 py-1.5 rounded-lg border border-primary/40 text-primary text-xs font-bold flex items-center gap-1 hover:bg-primary/10 transition-colors">
+              <span class="material-symbols-outlined" style="font-size:14px">download</span> Descargar PDF
+            </button>
+          </div>
+          <div id="bizAgentThinking" class="ai-thinking hidden p-3 rounded border border-blue-800/50 bg-slate-900/60">
+            <div class="flex items-center gap-2 mb-2">
+              <span class="spinner"></span>
+              <span class="text-xs text-blue-400 font-bold uppercase tracking-wider">Navegando la web…</span>
+            </div>
+            <pre id="bizAgentThinkingText" class="text-xs text-slate-300 whitespace-pre-wrap leading-relaxed max-h-48 overflow-y-auto custom-scrollbar"></pre>
+          </div>
+          <div id="bizAgentBrief" class="space-y-2"></div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+</main>
+
+<!-- ================================================================== -->
+<!-- JAVASCRIPT                                                         -->
+<!-- ================================================================== -->
+<script src="/js/constants.js"></script>
+<script src="/js/state.js"></script>
+<script src="/js/nav.js"></script>
+<script src="/js/wizard.js"></script>
+<script src="/js/search.js"></script>
+<script src="/js/agent.js"></script>
+<script src="/js/dashboard.js"></script>
+<script src="/js/mode-b.js"></script>
+<script src="/js/auth.js"></script>
+</body>
+</html>

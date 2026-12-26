@@ -1,0 +1,112 @@
+/* ── Theme tokens ─────────────────────────────────────────── */
+:root { --mp-bg:#f5f5f5; --mp-surface:#ffffff; --mp-border:#e2e8f0; --mp-border-strong:#c8d3e0; }
+.dark  { --mp-bg:#101622; --mp-surface:#1c2230; --mp-border:#2d3548; --mp-border-strong:#3d4a5c; }
+/* ── Base ─────────────────────────────────────────────────── */
+body { font-family:'Inter',sans-serif; background:var(--mp-bg); color:#e2e8f0; }
+html:not(.dark) body { color:#0f172a; }
+.material-symbols-outlined { font-variation-settings:'FILL' 0,'wght' 400,'GRAD' 0,'opsz' 24; }
+.screen { display:none !important; }
+.screen.active { display:flex !important; }
+.custom-scrollbar::-webkit-scrollbar { width:6px; }
+.custom-scrollbar::-webkit-scrollbar-track { background:transparent; }
+.custom-scrollbar::-webkit-scrollbar-thumb { background:var(--mp-border); border-radius:3px; }
+.custom-scrollbar::-webkit-scrollbar-thumb:hover { background:var(--mp-border-strong); }
+input[type=range] { -webkit-appearance:none; height:6px; border-radius:3px; background:var(--mp-border); outline:none; }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance:none; width:18px; height:18px; border-radius:50%; background:#fff; cursor:pointer; box-shadow:0 0 4px rgba(0,0,0,.5); }
+.sector-card { transition:all .2s; }
+.sector-card:hover { border-color:#9ca3af; transform:translateY(-2px); }
+.sector-card.selected { border-color:#111827; background:transparent; box-shadow:none; }
+.dark .sector-card.selected { border-color:#e2e8f0; }
+.type-card { transition:all .2s; }
+.type-card:hover { border-color:#9ca3af; transform:translateY(-2px); }
+.type-card.selected { border-color:#111827; background:transparent; box-shadow:none; }
+.dark .type-card.selected { border-color:#e2e8f0; }
+/* ── Mode-card selection indicator ───────────────────────────── */
+.mode-icon { font-size:22px; color:#9ca3af; }
+html:not(.dark) .mode-icon { color:#6b7280; }
+.mode-indicator {
+  width:22px; height:22px; border-radius:50%;
+  border:1.5px solid #d1d5db;
+  display:flex; align-items:center; justify-content:center;
+  flex-shrink:0; transition:all .15s;
+}
+.dark .mode-indicator { border-color:#4b5563; }
+.mode-check { font-size:14px; color:#fff; display:none; }
+.sector-card.selected .mode-indicator { background:#111827; border-color:#111827; }
+.dark .sector-card.selected .mode-indicator { background:#e2e8f0; border-color:#e2e8f0; }
+.dark .sector-card.selected .mode-check { color:#111827; }
+.sector-card.selected .mode-check { display:block; }
+/* ── Progress bar gradient ───────────────────────────────────── */
+#wizProgress { background: linear-gradient(90deg, #135bec 0%, #4d8ef0 100%); }
+html:not(.dark) #wizProgressTrack { background-color: #cbd5e1; }
+/* ── Card shadows: .card-shadow = shadow only · .mode-card-full = shadow + min-height ── */
+.card-shadow { box-shadow:0 2px 8px rgba(0,0,0,.08); }
+.dark .card-shadow { box-shadow:0 2px 8px rgba(0,0,0,.3); }
+.card-shadow:hover { box-shadow:0 4px 16px rgba(0,0,0,.12); }
+.dark .card-shadow:hover { box-shadow:0 4px 16px rgba(0,0,0,.3); }
+.mode-card-full { min-height:180px; box-shadow:0 2px 8px rgba(0,0,0,.08); }
+.dark .mode-card-full { box-shadow:0 2px 8px rgba(0,0,0,.3); }
+.mode-card-full:hover { box-shadow:0 4px 16px rgba(0,0,0,.12); }
+.dark .mode-card-full:hover { box-shadow:0 4px 16px rgba(0,0,0,.3); }
+.mode-icon-wrap {
+  width:38px; height:38px; border-radius:50%;
+  background:rgba(107,114,128,.1);
+  display:flex; align-items:center; justify-content:center; flex-shrink:0;
+}
+/* ── Wizard back button (surface bg, border, dark text) ─────── */
+.btn-wiz-back { background:var(--mp-surface); border:1px solid var(--mp-border); color:#e2e8f0; }
+html:not(.dark) .btn-wiz-back { color:#0f172a; }
+.btn-wiz-back:hover { background:var(--mp-bg); }
+/* ── Wizard next button (dark solid, inverts in dark mode) ────── */
+.btn-wiz-primary { background:#111827; color:#fff; box-shadow:0 4px 12px rgba(0,0,0,.12); }
+.btn-wiz-primary:hover:not(:disabled) { background:#1f2937; box-shadow:0 4px 14px rgba(0,0,0,.2); }
+.dark .btn-wiz-primary { background:#e2e8f0; color:#111827; }
+.dark .btn-wiz-primary:hover:not(:disabled) { background:#f1f5f9; }
+.leaflet-container { background:#f8fafc !important; border-radius:12px; }
+.leaflet-tile-pane { filter:none; }
+@keyframes fadeIn { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+.fade-in { animation:fadeIn .4s ease-out; }
+@keyframes slideUp { from { opacity:0; transform:translateY(20px); } to { opacity:1; transform:translateY(0); } }
+.slide-up { animation:slideUp .5s ease-out; }
+.rank-row:hover { background:rgba(19,91,236,.04); }
+.spinner { width:14px;height:14px;border-radius:50%;border:2px solid var(--mp-border);border-top-color:#135bec;animation:spin .9s linear infinite;display:inline-block;vertical-align:middle; }
+@keyframes spin { to { transform:rotate(360deg); } }
+.pill { display:inline-block;padding:2px 8px;border-radius:999px;font-size:10px;font-weight:700;background:var(--mp-border);color:inherit;letter-spacing:.03em; }
+.pill.blue  { background:rgba(19,91,236,.15); color:#60a5fa; }
+.pill.green { background:rgba(16,185,129,.15); color:#34d399; }
+.pill.amber { background:rgba(245,158,11,.15); color:#fbbf24; }
+.scian-row:hover { background:rgba(19,91,236,.1); border-color:#135bec; }
+.ai-thinking pre { font-family:ui-monospace,'SF Mono',Menlo,monospace; }
+.prose-zone h1,.prose-zone h2,.prose-zone h3 { color:#fff;font-weight:700;margin:12px 0 6px; }
+.prose-zone h1 { font-size:14px; }
+.prose-zone h2 { font-size:13px; }
+.prose-zone h3 { font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:#94a3b8; }
+.prose-zone p { margin:6px 0; }
+.prose-zone ul,.prose-zone ol { padding-left:18px;margin:6px 0; }
+.prose-zone li { margin:3px 0; }
+.prose-zone strong { color:#fff;font-weight:700; }
+.prose-zone em { color:#cbd5e1; }
+.prose-zone hr { border:none;border-top:1px solid #334155;margin:12px 0; }
+.prose-zone a { color:#135bec;text-decoration:underline; }
+html:not(.dark) .prose-zone h1,html:not(.dark) .prose-zone h2,html:not(.dark) .prose-zone h3 { color:#0f172a; }
+html:not(.dark) .prose-zone strong { color:#0f172a; }
+/* ── Navbar — light mode elevation ───────────────────────── */
+html:not(.dark) header {
+  border-bottom-color: var(--mp-border-strong);
+  box-shadow: 0 2px 6px rgba(0,0,0,.05);
+}
+/* ── Light mode overrides ─────────────────────────────────── */
+html:not(.dark) .text-white     { color:#0f172a; }
+html:not(.dark) .text-slate-300 { color:#374151; }
+html:not(.dark) .text-slate-200 { color:#1e293b; }
+html:not(.dark) .text-slate-400 { color:#6b7280; }
+html:not(.dark) .text-slate-500 { color:#9ca3af; }
+/* Preserve white text on intentionally coloured surfaces */
+html:not(.dark) .bg-primary            { color:white !important; }
+html:not(.dark) .bg-primary .text-white,
+html:not(.dark) .bg-primary .text-slate-300 { color:white !important; }
+/* Utility overrides for raw Tailwind slate classes */
+html:not(.dark) .bg-slate-800           { background-color:#e2e8f0; }
+html:not(.dark) .hover\:bg-slate-800:hover { background-color:#cbd5e1; }
+html:not(.dark) .border-slate-700       { border-color:#e2e8f0; }
+html:not(.dark) .bg-slate-900\/60       { background-color:rgba(241,245,249,.92) !important; }
